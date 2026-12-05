@@ -1,6 +1,12 @@
+<div align="center">
+
+<img src="./docs/images/banner.png" alt="RecallVault banner" width="100%" />
+
 # RecallVault
 
-本地优先、以 Markdown + Git 管理个人知识，并为 AI 编程智能体提供白盒长期记忆的 MCP 服务。
+**经验留在自己手中，召回看得见依据。**
+
+用本地 Markdown + Git 为 AI 编程智能体保存长期记忆，通过白盒检索与可直接打开的工作台，让知识再次有用。
 
 [English](./README.md) | **简体中文**
 
@@ -9,19 +15,39 @@
 [![MCP 2.x](https://img.shields.io/badge/MCP-2.x-blue)](./pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](./LICENSE)
 
+[界面预览](#preview) · [快速开始](#quick-start) · [架构](#architecture) · [客户端与 Skills](#clients-skills) · [MCP](#mcp) · [CLI](#cli) · [检索](#retrieval) · [安全](#security)
+
+</div>
+
+<p align="center">
+  <a href="#preview"><img src="./docs/images/wiki-reader.png" alt="合成 Demo Vault 中的 RecallVault 笔记阅读器与双链" width="100%" /></a>
+</p>
+
 ## 为什么选择 RecallVault / 核心能力
 
 有用的智能体上下文应当跨对话保留，离开智能体也能阅读，并在召回时给出依据。RecallVault 将稳定知识、日常进展、待处理原料和分作用域的偏好保存在用户拥有的文件中。
 
-- **Markdown 是事实来源，Git 记录变化。** SQLite 只是可重建索引。可以直接编辑 Markdown，也可以在 Obsidian 中打开整个 Vault；YAML frontmatter 与 `[[wikilinks]]` 承载元数据和关联关系。
-- **后台不调用生成式 LLM。** 分词、检索、会话采集、机械维护与复盘草稿均通过确定性逻辑完成。AI 客户端自身的模型调用，以及可选 Embedding/Reranker 服务仍可能产生费用。
-- **开箱即用的本地检索。** SQLite WAL + FTS5，结合英文技术标识符与中文 bigram，可按需增加语义检索、一跳图谱扩展和明确的结果门控。
-- **白盒 Recall Trace。** 查看八个阶段的评分、淘汰原因、耗时及模型降级情况，不必把所有返回结果都当成可靠结论。
-- **内建本地 Web 工作台。** 当前界面为简体中文，支持英文与中文 Markdown 笔记及适合 Obsidian 使用的 Vault；提供阅读编辑、检索依据、图谱和历史回滚。
-- **增量采集与维护。** `harvest` 将支持的本地会话日志脱敏后送入收件箱；`maintain` 规范文件、同步索引、按需轮转备份并生成待审草稿。
-- **按客户端适配。** 五个具名 AI 客户端适配器，支持 HTTP 或 stdio，并附带四个协作 Skill。自动配置修改仅覆盖已实现的客户端格式。
-- **凭据拦截。** 硬凭据命中始终阻止写入；软性赋值启发式命中，需要先核实误报再显式确认。
+- **掌握事实来源。** Markdown + Git、YAML frontmatter、`[[wikilinks]]` 与可重建的 SQLite 索引。
+- **从本地开始。** SQLite WAL + FTS5，英文技术标识符与中文 bigram，后台不调用生成式 LLM。
+- **看懂每次召回。** 八个阶段展示评分、候选门控、耗时和模型降级。
+- **阅读、编辑、恢复。** 本地 Web 工作台提供双链笔记、交互图谱和快照回滚。
+- **把会话变成积累。** 增量 `harvest`、机械 `maintain`、可选备份轮转与待审草稿。
+- **跨智能体协作。** 五个客户端适配器、五个 MCP 工具、HTTP/stdio 和四个内置 Skill。
+- **写入前拦截凭据。** 硬命中不可放行，软性误报需核实后确认。
 
+### 方案对比
+
+| 能力 | RecallVault | 云端黑盒记忆 | 原生 Obsidian / Markdown |
+| --- | --- | --- | --- |
+| 事实来源所有权 | 本地 Markdown，可选 Git 历史 | 服务商管理存储与导出能力 | 自己拥有的本地文件 |
+| 离线 / 后台 LLM 成本 | 默认检索和维护在本地运行，不调用生成式 LLM | 网络要求及计费方式取决于服务商 | 文件可离线使用，默认无后台 LLM |
+| 检索解释性 | 八阶段 Recall Trace、分数与门控 | 内部排序通常不可见 | 文件/文本搜索，默认无同类智能体召回轨迹 |
+| 多客户端 MCP 接入 | 五个适配器，支持 HTTP/stdio | 取决于服务商集成 | 需要额外集成 |
+| 写入前凭据硬拦截 | 内建于受管理知识写入 | 取决于服务商 | 需要额外工具或流程 |
+
+表中比较默认方案，云服务和 Obsidian 插件的具体能力各异。可选 Embedding/Reranker 可增强本地检索；一跳图谱扩展与显式门控本身就是可解释流水线的一部分。
+
+<a id="architecture"></a>
 ## 架构
 
 ```mermaid
@@ -42,26 +68,30 @@ flowchart LR
 
 Web API 与 MCP HTTP 端点共享服务及生命周期。知识正文保留在 Markdown 中，使用次数不参与相关性评分。Git 是可选能力，其不可用时不会阻止核心本地文件操作。
 
+<a id="preview"></a>
 ## Web 工作台预览
 
-工作台有六个页签：知识库、智能搜索、收件箱与日记、关系图谱、习惯与主线、总览与设置。英文文档中的对应名称仅用于解释，当前尚未提供英文界面本地化。
+六个工作区覆盖：知识库、智能搜索、收件箱与日记、关系图谱、习惯与主线、总览与设置。
 
 以下截图均采集自完全隔离的合成 Demo Vault（不含任何真实个人笔记）。
 
-### 总览与维护面板
-
-![总览与维护面板](docs/images/overview.png)
-
-### 白盒检索依据（Recall Trace）
-
-![白盒检索依据（Recall Trace）](docs/images/wiki-search.png)
-
-### 交互式知识图谱
-
-![交互式知识图谱](docs/images/graph.png)
+<table>
+  <tr>
+    <td width="50%"><strong>总览与维护面板</strong><br /><img src="./docs/images/overview.png" alt="总览与维护面板" width="100%" /></td>
+    <td width="50%"><strong>笔记阅读器与双链</strong><br /><img src="./docs/images/wiki-reader.png" alt="Markdown 笔记阅读器与双链" width="100%" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><strong>八阶段白盒检索依据</strong><br /><img src="./docs/images/wiki-search.png" alt="包含评分及模型跳过状态的白盒召回轨迹" width="100%" /></td>
+    <td width="50%"><strong>交互式知识图谱</strong><br /><img src="./docs/images/graph.png" alt="交互式知识图谱" width="100%" /></td>
+  </tr>
+</table>
 
 知识库支持五种笔记类型、编辑、归档与快照恢复。总览与设置包含维护状态及操作、可选模型配置与探测、客户端绑定信息。后台定时任务列表展示支持的 Antigravity 自动化状态；启用和时间调整应在 Antigravity 中完成，工作台不负责设置这些任务。
 
+> [!NOTE]
+> **平台与范围：** Web 界面当前为简体中文，可读取中英文 Markdown；英文文档中的工作区名称是中文页签的解释。Vault 兼容 Obsidian frontmatter 与双链，RecallVault 是独立应用，并非 Obsidian 插件。可选 Embedding/Reranker 服务及 AI 客户端可能产生费用；分词、本地检索、采集、维护和复盘草稿使用确定性逻辑，不调用生成式 LLM。
+
+<a id="quick-start"></a>
 ## 快速开始
 
 需要 **Python 3.13+**，且 SQLite 支持 FTS5。Git 用于版本管理与远程同步；开发时的 JavaScript 语法检查需要 Node.js。从源码安装：
@@ -114,6 +144,7 @@ Windows 和 Linux 可通过 `rv serve --background` 启动受管理进程，使�
 
 Linux 可以用用户级服务或桌面登录项以前台方式运行 `<checkout>/.venv/bin/rv serve`。macOS 请使用前台模式或用户级 launch agent：当前托管后台启停代码在非 Windows 系统上读取 `/proc`，尚未实现 macOS 的进程身份支持。以上是部署思路，不是自动安装器。
 
+<a id="clients-skills"></a>
 ## 支持的 AI 客户端与内置 Skills
 
 | 客户端标识符 | 当前适配行为 |
@@ -135,6 +166,7 @@ Skill 优先使用 Windows junction 或 Unix 符号链接，失败时回退为�
 | `kb-backfill` | 历史原料去重，编译并验证知识后，再归档已消化的收件箱来源。 |
 | `kb-consolidate` | 核实实时报告，执行机械维护，将语义提案汇总为一张编号清单供用户确认。 |
 
+<a id="mcp"></a>
 ## MCP 工具与资源
 
 | 工具 | 模式 / 核心参数 |
@@ -170,6 +202,7 @@ upsert_sections，保留无关小节。仅在适用作用域保存已确认偏�
 
 </details>
 
+<a id="cli"></a>
 ## CLI 命令参考
 
 全局参数：`--config FILE`、`--home-dir DIR`、`--version`、`--help`。以下完整列出 **16** 个子命令，可用 `rv COMMAND --help` 查看解析器帮助。
@@ -197,6 +230,7 @@ upsert_sections，保留无关小节。仅在适用作用域保存已确认偏�
 
 `maintain` 规范 UTF-8/LF、迁移旧日期元数据、对同作用域且内容相同的候选去重、为缺失的月度 Summary 补充索引式活动摘要、刷新 `INDEX.md` 并同步索引。备份与轮转、待审周报草稿需要显式开启。默认保留 10 个备份，有效范围为 1–200，仅轮转指定备份目录内匹配命名规则的备份包。维护不会自动批准语义提案，也不会安装调度器。
 
+<a id="retrieval"></a>
 ## 白盒检索与可选语义增强
 
 每次查询先将外部编辑的 Markdown 增量同步到索引。Trace 按顺序包含且仅包含以下八个阶段：
@@ -276,8 +310,9 @@ models:
 └── server.pid                  # 进程身份记录
 ```
 
-以上是默认路径，不要求两个目录位于同一磁盘。Wiki Markdown 的 frontmatter 包括 `page_id`、`type`、`title`、`status`、`created`、`updated`、`aliases`、`tags`、`related`、`supersedes`、`source_paths`、`workstream` 等字段。可使用 `[[projects/demo]]` 或 `[[projects/demo|Demo]]` 双链。这是适合 Obsidian 使用的文件格式，并非 Obsidian 插件，也不意味着 Web 阅读器能渲染全部 Obsidian 扩展语法。
+以上是默认路径，不要求两个目录位于同一磁盘。Wiki Markdown 的 frontmatter 包括 `page_id`、`type`、`title`、`status`、`created`、`updated`、`aliases`、`tags`、`related`、`supersedes`、`source_paths`、`workstream` 等字段。可使用 `[[projects/demo]]` 或 `[[projects/demo|Demo]]` 双链。Web 阅读器支持已实现的 Markdown/双链功能，Obsidian 扩展语法的渲染取决于具体语法。
 
+<a id="security"></a>
 ## 安全与并发模型
 
 - **凭据：** 硬规则检测私钥、已识别的 API/access key 格式、JWT、Bearer 值及含密码连接串；软规则检测类似凭据的赋值。`confirm_no_secret` 不能放行硬命中。启发式扫描不能代替共享前的人工检查；外部直接编辑文件可以绕过写入时检查。
@@ -303,6 +338,14 @@ src/recallvault/
 └── skills/                           # 四个协作流程
 tests/                                # 隔离的存储、检索及集成测试
 .github/workflows/ci.yml               # Ubuntu / Windows，Python 3.13
+.gitattributes                        # 文本 LF 换行，PNG 二进制资源
+docs/images/
+├── banner.png                        # README 首屏横幅
+├── social-preview.png                # 仓库分享图片
+├── overview.png                      # 总览与维护面板
+├── wiki-reader.png                   # 笔记阅读器与双链
+├── wiki-search.png                   # 白盒检索依据
+└── graph.png                         # 交互式知识图谱
 ```
 
 在仓库根目录、已激活的开发环境中执行：

@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import tomllib
 
@@ -30,6 +31,30 @@ SKILLS_DIR = Path(__file__).parent / "skills"
 CLIENTS = ("antigravity", "codex", "gemini-cli", "opencode", "deepseek-harness")
 RESIDENT = """使用 RecallVault 时，冷启动先 recall(mode="overview")；项目相关问题先 recall 去重，再按 kb-memory / kb-capture / kb-backfill / kb-consolidate 协作。重要进展写 write_recent，稳定知识写正式 Wiki。仅保存适用作用域的已确认画像规则。凭据先替换为 <REDACTED>；严禁尝试绕过硬凭据拦截。历史原料消化后归档。整理提案一次列出并等待用户确认，机械整理可自动执行。"""
 BEGIN, END = "<!-- recallvault:begin -->", "<!-- recallvault:end -->"
+
+
+def resolve_rv_executable() -> Path:
+    """Locate the installed entry point across venv and system Python layouts."""
+    name = "rv.exe" if os.name == "nt" else "rv"
+    candidates = [Path(sys.executable).with_name(name)]
+    scripts = sysconfig.get_path("scripts")
+    if scripts:
+        candidates.append(Path(scripts) / name)
+    if os.name == "nt":
+        candidates.append(Path(sys.executable).parent / "Scripts" / name)
+        try:
+            user_scripts = sysconfig.get_path("scripts", scheme="nt_user")
+        except KeyError:
+            user_scripts = None
+        if user_scripts:
+            candidates.append(Path(user_scripts) / name)
+    found = shutil.which(name) or shutil.which("rv")
+    if found:
+        candidates.append(Path(found))
+    for candidate in dict.fromkeys(candidates):
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
 
 
 def profile_home(home_dir: str | Path | None = None) -> Path:
@@ -154,7 +179,7 @@ class ClientBinder:
         self.home_dir = profile_home(home_dir)
         self.config_file = Path(config_file).resolve() if config_file else config_path()
         self.skills_dir = Path(skills_dir or SKILLS_DIR).resolve()
-        self.rv_executable = str(rv_executable or Path(sys.executable).with_name("rv.exe" if os.name == "nt" else "rv"))
+        self.rv_executable = str(rv_executable or resolve_rv_executable())
         host = "[::1]" if self.config.server.host == "::1" else self.config.server.host
         self.url = f"http://{host}:{self.config.server.port}/mcp"
         self.state_dir = self.home_dir / ".recallvault/bindings"

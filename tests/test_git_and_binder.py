@@ -7,18 +7,20 @@ import socket
 import subprocess
 import sys
 import tomllib
+from types import SimpleNamespace
 
 import httpx
 import pytest
 import yaml
 
-from recallvault.binder import ClientBinder, SKILL_NAMES, SKILLS_DIR, update_codex_toml, update_resident
+from recallvault import binder
+from recallvault.binder import ClientBinder, SKILL_NAMES, SKILLS_DIR, resolve_rv_executable, update_codex_toml, update_resident
 from recallvault.config import AppConfig, save_config
 from recallvault.git_ops import GitManager
 from recallvault.models import PageType
 from recallvault.vault_fs import init_vault, list_snapshots, read_page, write_page
 
-RV = Path(sys.executable).with_name("rv.exe" if os.name == "nt" else "rv")
+RV = resolve_rv_executable()
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +62,99 @@ def run_cli(path, *args, expect=0):
 
 def source_hashes():
     return {name: hashlib.sha256((SKILLS_DIR / name / "SKILL.md").read_bytes()).hexdigest() for name in SKILL_NAMES}
+
+
+@pytest.fixture
+def executable_layout(tmp_path, monkeypatch):
+    def configure(platform="nt", scripts=None, user_scripts=None, path_result=None):
+        python = tmp_path / "python" / ("python.exe" if platform == "nt" else "python")
+        python.parent.mkdir(exist_ok=True)
+        python.touch()
+        monkeypatch.setattr(sys, "executable", str(python))
+        # Patch the binder's platform view, never os.name globally: Path must
+        # keep the host platform's implementation on both Windows and Linux.
+        monkeypatch.setattr(binder, "os", SimpleNamespace(name=platform))
+
+        def get_path(key, scheme=None):
+            assert key == "scripts"
+            if scheme == "nt_user":
+                if user_scripts is None:
+                    raise KeyError(scheme)
+                return str(user_scripts)
+            assert scheme is None
+            return str(scripts) if scripts is not None else None
+
+        monkeypatch.setattr(binder.sysconfig, "get_path", get_path)
+        monkeypatch.setattr(binder.shutil, "which", lambda name: (path_result or {}).get(name))
+        return python
+
+    return configure
+
+
+def entrypoint(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("synthetic entry point\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("platform,name", [("nt", "rv.exe"), ("posix", "rv")])
+def test_resolve_rv_prefers_python_sibling(executable_layout, tmp_path, platform, name):
+    scripts = tmp_path / "other-scripts"
+    fallback = entrypoint(scripts / name)
+    python = executable_layout(platform, scripts=scripts, path_result={name: str(fallback)})
+    expected = entrypoint(python.with_name(name))
+    assert resolve_rv_executable() == expected
+
+
+@pytest.mark.parametrize("platform,name", [("nt", "rv.exe"), ("posix", "rv")])
+def test_resolve_rv_uses_sysconfig_scripts(executable_layout, tmp_path, platform, name):
+    scripts = tmp_path / "installed-scripts"
+    executable_layout(platform, scripts=scripts)
+    expected = entrypoint(scripts / name)
+    assert resolve_rv_executable() == expected
+
+
+def test_resolve_rv_windows_global_scripts_and_binder_snippet(executable_layout, tmp_path):
+    python = executable_layout(scripts=tmp_path / "missing-scheme")
+    expected = entrypoint(python.parent / "Scripts" / "rv.exe")
+    assert resolve_rv_executable() == expected
+    client = ClientBinder(home_dir=tmp_path, config_file=tmp_path / "config.yaml")
+    assert client.snippets("codex", "stdio")["mcp"]["command"] == str(expected)
+    override = tmp_path / "custom-entrypoint"
+    assert ClientBinder(home_dir=tmp_path, config_file=tmp_path / "config.yaml", rv_executable=override).rv_executable == str(override)
+
+
+def test_resolve_rv_windows_user_scripts(executable_layout, tmp_path):
+    user_scripts = tmp_path / "user-scripts"
+    executable_layout(scripts=tmp_path / "missing", user_scripts=user_scripts)
+    expected = entrypoint(user_scripts / "rv.exe")
+    assert resolve_rv_executable() == expected
+
+
+@pytest.mark.parametrize("path_name", ["rv.exe", "rv"])
+def test_resolve_rv_path_fallback_with_unavailable_user_scheme(executable_layout, tmp_path, path_name):
+    expected = entrypoint(tmp_path / "path-bin" / path_name)
+    executable_layout(scripts=tmp_path / "missing", path_result={path_name: str(expected)})
+    assert resolve_rv_executable() == expected
+
+
+@pytest.mark.parametrize("platform,name", [("nt", "rv.exe"), ("posix", "rv")])
+def test_resolve_rv_missing_installation_keeps_default(executable_layout, platform, name):
+    python = executable_layout(platform)
+    assert resolve_rv_executable() == python.with_name(name)
+
+
+def test_resolve_rv_deduplicates_candidate_checks(executable_layout, tmp_path, monkeypatch):
+    python = executable_layout(scripts=tmp_path / "python", path_result={"rv.exe": str(tmp_path / "python" / "rv.exe")})
+    checks = []
+
+    def missing(path):
+        checks.append(path)
+        return False
+
+    monkeypatch.setattr(Path, "is_file", missing)
+    assert resolve_rv_executable() == python.with_name("rv.exe")
+    assert checks == [python.with_name("rv.exe"), python.parent / "Scripts" / "rv.exe"]
 
 
 @pytest.mark.parametrize("transport", ["http", "stdio"])
