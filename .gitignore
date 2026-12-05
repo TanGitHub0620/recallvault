@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.codex-bridge/
+.env
+.env.*
+*.sqlite*
+*.db
+*.log
+*.zip
+.DS_Store
+Thumbs.db

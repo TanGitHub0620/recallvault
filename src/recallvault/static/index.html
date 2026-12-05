@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RecallVault · 我的知识工作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/">RV<span>RecallVault</span></a><span class="local">● 本地知识库</span></header>
+  <main>
+    <div class="intro"><p class="eyebrow">我的知识工作台</p><h1>让经验再次有用。</h1><p>写下进展，找到依据，把一次解决变成长期积累。</p></div>
+    <nav class="tabs" aria-label="工作区">
+      <button data-tab="knowledge" aria-selected="true">知识库</button><button data-tab="search" aria-selected="false">智能搜索</button><button data-tab="capture" aria-selected="false">收件箱与日记</button><button data-tab="graph" aria-selected="false">关系图谱</button><button data-tab="habits" aria-selected="false">习惯与主线</button><button data-tab="overview" aria-selected="false">总览与设置</button>
+    </nav>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="knowledge" aria-label="知识库">
+      <div class="library-layout">
+        <aside class="card library-sidebar">
+          <button id="new-note" class="full-width">＋ 新建笔记</button>
+          <div id="category-filters" class="category-filters" aria-label="笔记分类"></div>
+          <div class="library-controls">
+            <label class="field-label"><span class="sr-only">快速查找</span><input id="library-query" type="search" aria-label="快速查找" placeholder="标题、标签或关键词"></label>
+            <label class="field-label"><span class="sr-only">笔记状态</span><select id="library-status" aria-label="笔记状态"><option value="">全部状态</option><option value="active">使用中</option><option value="draft">草稿</option><option value="archived">已归档</option><option value="superseded">已被替代</option></select></label>
+          </div>
+          <div class="section-head tight library-list-head"><span id="library-count" class="muted"></span><button id="refresh-library" class="text-button">刷新</button></div>
+          <div id="note-list" class="note-list"></div>
+        </aside>
+        <div class="library-main">
+          <article id="note-empty" class="card empty-state"><h2>从一篇笔记开始。</h2><p>选择左侧笔记阅读，或用中文模板写下新的经验。</p><button id="empty-new-note">新建第一篇笔记</button></article>
+          <article id="note-reading" class="card reading-card" hidden>
+            <div class="section-head"><div id="note-meta" class="chips"></div><div class="actions"><button id="edit-note" class="secondary">编辑</button><button id="note-history" class="secondary">历史版本</button><button id="archive-note" class="secondary">归档</button></div></div>
+            <h2 id="note-title" class="note-title"></h2><div id="note-tags" class="chips"></div>
+            <div id="note-body" class="markdown"></div>
+            <section class="relations"><h3>相关笔记与反向引用</h3><div id="note-relations" class="stack small-gap"></div></section>
+            <details id="note-extra"><summary>更多笔记信息</summary><div class="stack small-gap"></div></details>
+          </article>
+          <form id="note-editor" class="card form" hidden>
+            <div class="section-head"><div><p id="editor-kicker" class="eyebrow">写下新的经验</p><h2 id="editor-heading">新建笔记</h2></div><button id="cancel-edit" type="button" class="secondary">取消</button></div>
+            <label>标题<input id="editor-title" required maxlength="240" placeholder="给这篇经验起个清楚的名字"></label>
+            <div class="form-row"><label>分类<select id="editor-type"><option value="project">项目复盘</option><option value="playbook">操作手册</option><option value="incident">踩坑排错</option><option value="decision">选型决策</option><option value="concept" selected>原理概念</option></select></label><button id="apply-template" type="button" class="secondary">套用中文模板</button><label>所属主线<input id="editor-workstream" list="workstream-options" placeholder="可选"></label><label>状态<select id="editor-status"><option value="active">使用中</option><option value="draft">草稿</option><option value="archived">已归档</option><option value="superseded">已被替代</option></select></label></div>
+            <p id="editor-type-note" class="muted" hidden>笔记分类与保存位置相对应。如需换类，请新建笔记并关联旧笔记。</p>
+            <div class="form-row"><label>标签<input id="editor-tags" placeholder="用逗号分隔，例如：学习，数据库"></label><label>别名<input id="editor-aliases" placeholder="用逗号分隔，方便再次找到"></label></div>
+            <fieldset><legend>关联笔记</legend><div id="related-picker" class="choice-grid"></div></fieldset>
+            <div class="section-head tight"><div class="segmented"><button id="editor-write-tab" type="button" aria-pressed="true">编辑</button><button id="editor-preview-tab" type="button" aria-pressed="false">实时预览</button></div><span id="editor-dirty" class="muted"></span></div>
+            <label id="editor-text-wrap">正文<textarea id="editor-content" rows="22" placeholder="支持标题、列表、代码块和 [[双链]]"></textarea></label><div id="editor-preview" class="markdown preview" hidden></div>
+            <details><summary>更多选项</summary><div class="form"><label>自定义文件名<input id="editor-slug" placeholder="新建时可选；留空自动生成"></label><fieldset><legend>这篇笔记替代了哪些旧结论</legend><div id="supersedes-picker" class="choice-grid"></div></fieldset></div></details>
+            <div class="actions"><button id="save-note" type="submit">保存笔记</button><span class="muted">保存前请将凭据替换为 &lt;REDACTED&gt;。</span></div>
+          </form>
+        </div>
+      </div>
+    </section>
+    <section id="search" hidden aria-label="智能搜索">
+      <div class="section-head"><div><h2>想找什么，直接问。</h2><p>从过去的经验里找答案，打开笔记继续阅读。</p></div></div>
+      <form id="search-form" class="card form"><label>检索问题<input id="search-query" required placeholder="我之前是怎么解决这个问题的？"></label><div class="form-row"><label>分类<select id="search-type"><option value="">全部分类</option><option value="project">项目复盘</option><option value="playbook">操作手册</option><option value="incident">踩坑排错</option><option value="decision">选型决策</option><option value="concept">原理概念</option></select></label><label>所属主线<input id="search-workstream" list="workstream-options" placeholder="全部主线"></label><label>结果数量<input id="search-top-k" type="number" min="1" max="100" value="8"></label><label class="check"><input id="search-activities" type="checkbox" checked>包含活动记录</label><button type="submit">查找经验 →</button></div></form>
+      <div id="search-warnings" class="muted"></div><div id="search-hits" class="stack"></div><div id="search-links" class="chips"></div>
+      <details id="search-evidence" class="card spaced-heading"><summary>查看检索依据（进阶 · Recall Trace）</summary><div id="search-trace" class="stack"></div></details>
+    </section>
+    <!-- Quick Inbox: compatibility marker for the existing static-page contract. -->
+    <section id="capture" hidden aria-label="收件箱与日记">
+      <div class="section-head"><div><h2>随手记下，再慢慢整理。</h2><p>对话先放收件箱，每天的进展写进日记。</p></div></div>
+      <div class="two-column equal-columns">
+        <div class="stack"><form id="inbox-form" class="card form"><h3>网页对话收件箱</h3><label>标题<input id="inbox-title" maxlength="200" placeholder="可选；留空使用首行内容"></label><label>粘贴对话或线索<textarea id="inbox-content" required rows="8" placeholder="ChatGPT、Gemini、Claude 对话或零散想法；凭据请先替换为 &lt;REDACTED&gt;。"></textarea></label><label>标签<input id="inbox-tags" placeholder="用逗号分隔"></label><button type="submit">暂存到收件箱</button></form><article class="card"><div class="section-head tight"><h3>待消化的内容</h3><button id="refresh-inbox" class="text-button">刷新</button></div><div id="inbox-list" class="stack"></div></article></div>
+        <div class="stack"><form id="diary-form" class="card form"><h3>每日进展日记</h3><label>随手记一条今天做了什么<textarea id="diary-content" required rows="5" placeholder="完成了什么、验证了什么、还有哪些未完成事项？"></textarea></label><div class="form-row"><label>日期<input id="diary-date" type="date" required></label><label>所属主线<input id="diary-workstream" list="workstream-options" placeholder="可选"></label></div><div class="actions"><button id="save-diary" type="submit">记下这条进展</button><button id="cancel-diary" type="button" class="secondary" hidden>取消修改</button></div></form><article class="card"><h3>最近的进展</h3><div id="diary-list" class="stack"></div><details class="spaced-heading"><summary>月度回顾</summary><div id="monthly-summaries" class="stack"></div></details></article></div>
+      </div>
+    </section>
+    <section id="graph" hidden aria-label="关系图谱">
+      <div class="section-head"><div><h2>看见知识之间的联系。</h2><p>点击节点打开笔记，拖动节点整理视野，滚轮或按钮缩放。</p></div><div class="actions"><button id="graph-zoom-out" class="secondary" aria-label="缩小图谱">−</button><button id="graph-zoom-in" class="secondary" aria-label="放大图谱">＋</button><button id="graph-reset" class="secondary">居中</button><button id="graph-refresh" class="secondary">刷新</button></div></div>
+      <article class="card graph-card"><div id="graph-legend" class="chips"></div><svg id="knowledge-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" role="img" aria-label="可交互的知识关系图谱"></svg><p id="graph-caption" class="muted graph-caption"></p></article>
+    </section>
+    <section id="habits" hidden aria-label="习惯与主线">
+      <div class="section-head"><div><h2>让积累跟着你的方向走。</h2><p>确认自己的习惯，持续推进值得长期投入的主线。</p></div></div>
+      <div class="two-column equal-columns">
+        <div class="stack"><article class="card candidate-panel"><h3>AI 提议的新习惯 · 待你确认</h3><div id="candidate-list" class="stack"></div></article><article class="card"><h3>我的个人习惯</h3><p class="muted">AI 会记住这些规矩；只保存已确认、适用范围明确的习惯。</p><form id="habit-form" class="form"><label>添加一条习惯<input id="habit-content" required placeholder="例如：先给结论，再说明依据"></label><div class="form-row"><label>分区<select id="habit-section"><option value="Preferences">偏好</option><option value="Principles">原则</option><option value="Constraints">约束</option></select></label><label>适用范围<input id="habit-scope" value="global" placeholder="global 表示通用"></label><button type="submit">添加</button></div></form><div id="habit-list" class="stack spaced-heading"></div></article></div>
+        <div class="stack"><article class="card"><h3>长期主线</h3><form id="workstream-add-form" class="form"><label>主线名称<input id="workstream-name" required placeholder="例如：求职准备"></label><label>目标与背景<textarea id="workstream-description" rows="3" placeholder="为什么做，接下来要完成什么"></textarea></label><button type="submit">保存这条主线</button></form><div id="workstream-list" class="stack spaced-heading"></div><details id="workstreams-editor-details" class="spaced-heading"><summary>编辑全部主线正文</summary><form id="workstreams-form" class="form"><label>主线内容<textarea id="workstreams-content" rows="12"></textarea></label><button type="submit">保存全部主线</button></form></details></article><article id="workstream-brief-card" class="card" hidden><div class="section-head tight"><h3 id="workstream-brief-title"></h3><button id="close-workstream-brief" class="text-button">收起</button></div><div id="workstream-brief" class="stack"></div></article></div>
+      </div>
+    </section>
+    <section id="overview" hidden aria-label="总览与设置">
+      <div class="section-head"><div><h2>知识概览</h2><p>看看积累，也照顾好数据。</p></div><button id="refresh-dashboard" class="secondary">刷新</button></div>
+      <div id="metrics" class="metrics"></div>
+      <div class="two-column"><article class="card"><h3>分类积累</h3><div id="category-stats" class="stack small-gap"></div><h3 class="spaced-heading">最近活动</h3><div id="timeline" class="stack"></div></article><article class="card"><h3>整理提醒</h3><div id="reminders" class="stack small-gap"></div><h3 class="spaced-heading">版本状态</h3><div id="git-status"></div><h3 class="spaced-heading">维护与备份</h3><label class="field-label">备份输出路径<input id="backup-output" placeholder="可选，例如 ./recallvault-backup.zip"></label><div class="actions"><button id="backup-vault">备份压缩包</button><button data-action="reindex" class="secondary">重建索引</button><button data-action="sync" class="secondary">Git 同步</button></div></article></div>
+      <article class="card spaced-heading maintenance-card" aria-labelledby="maintenance-heading">
+        <div class="section-head"><div><h3 id="maintenance-heading">自动维护与复盘</h3><p>补抓遗漏的对话，整理文件与备份；复盘结论由你确认。</p></div></div>
+        <div id="maintenance-status" class="maintenance-status" aria-live="polite"><p class="muted">正在读取维护状态…</p></div>
+        <div class="two-column equal-columns">
+          <section class="maintenance-operation" aria-labelledby="harvest-heading">
+            <h4 id="harvest-heading">每日对话补抓</h4>
+            <p class="muted">只读取已配置的本地会话，先自动脱敏，再暂存到收件箱。</p>
+            <label class="field-label">采集范围<select id="harvest-since"><option value="">自动补抓（推荐）</option><option value="24h">最近 24 小时</option><option value="7d">最近 7 天</option><option value="all">全部历史</option></select></label>
+            <div class="actions"><button id="harvest-preview" type="button" class="secondary">预览待抓对话</button><button id="harvest-run" type="button">一键补抓到收件箱</button><button id="harvest-mark-seen" type="button" class="text-button">标记当前对话为已读</button></div>
+          </section>
+          <section class="maintenance-operation" aria-labelledby="maintain-heading">
+            <h4 id="maintain-heading">每周机械维护与周报</h4>
+            <p class="muted">规范文件格式、刷新索引、补齐事实摘要。周报中的语义建议只供审阅。</p>
+            <div class="stack small-gap"><label class="check"><input id="maintain-backup" type="checkbox" checked>同时创建备份并轮转旧包</label><label class="check"><input id="maintain-weekly" type="checkbox">同时生成/更新本周复盘草稿</label></div>
+            <div class="actions spaced-heading"><button id="maintain-run" type="button">执行机械维护</button></div>
+          </section>
+        </div>
+        <div id="maintenance-result" class="maintenance-result" role="status" aria-live="polite"></div>
+        <div class="spaced-heading"><h4>后台定时任务</h4><p class="muted">这里仅查看状态，开启与时间调整请到 Antigravity 自动化面板操作。</p><div id="automation-list" class="stack small-gap"></div></div>
+      </article>
+      <details class="card spaced-heading"><summary>进阶设置 · 语义模型与版本保存</summary><form id="settings-form" class="form"><div class="form-row"><label>知识库路径<input id="setting-vault" readonly></label><label>服务端口<input id="setting-port" type="number" min="1" max="65535"></label></div><div id="model-fields" class="two-column"></div><div class="form-row"><label class="check"><input id="setting-auto-commit" type="checkbox">自动保存 Git 版本</label><label>远程仓库名称<input id="setting-remote" placeholder="可选，需先设置上游分支"></label></div><p class="muted">密钥不会回显；留空保留已存密钥。端口更改后需重启服务。</p><div class="actions"><button type="submit">保存配置</button><button id="probe-models" type="button" class="secondary">探测已保存模型</button></div><pre id="probe-result"></pre></form></details>
+      <details class="card spaced-heading"><summary>进阶设置 · 五种客户端接入</summary><p class="muted">复制所需配置后在客户端中使用；实际绑定也可运行 rv connect。</p><div id="binding-list" class="stack"></div></details>
+    </section>
+    <datalist id="workstream-options"></datalist>
+    <footer>本地 Markdown 文件保存知识 · 索引随时可重建 · 服务仅向本机开放</footer>
+  </main>
+  <dialog id="history-dialog"><div class="dialog-head"><h2>笔记历史版本</h2><button id="close-history" class="secondary">关闭</button></div><p class="muted">恢复前会保存当前版本，恢复操作需要再次确认。</p><div id="snapshot-list" class="stack"></div></dialog>
+  <dialog id="inbox-dialog"><div class="dialog-head"><h2>收件箱全文</h2><button id="close-inbox-detail" class="secondary">关闭</button></div><div id="inbox-detail-meta" class="chips"></div><div id="inbox-detail-body" class="markdown"></div><form id="inbox-promote-form" class="form"><h3>整理为正式笔记</h3><div class="form-row"><label>分类<select id="promote-type"><option value="project">项目复盘</option><option value="playbook">操作手册</option><option value="incident">踩坑排错</option><option value="decision">选型决策</option><option value="concept" selected>原理概念</option></select></label><label>所属主线<input id="promote-workstream" list="workstream-options"></label></div><label>正式标题<input id="promote-title" required></label><label>整理后的正文<textarea id="promote-content" rows="10"></textarea></label><label>标签<input id="promote-tags"></label><div class="actions"><button id="promote-inbox" type="submit">转为正式笔记</button><button id="archive-inbox-detail" type="button" class="secondary">仅归档原文</button></div></form></dialog>
+</body>
+</html>
